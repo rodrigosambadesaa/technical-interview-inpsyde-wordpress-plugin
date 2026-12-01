@@ -90,7 +90,9 @@ jobs:
           mysql -uroot -proot -e "CREATE DATABASE assessment; CREATE USER 'assessment'@'localhost' IDENTIFIED BY '$dbpass'; GRANT ALL PRIVILEGES ON assessment.* TO 'assessment'@'localhost';"
           root="$RUNNER_TEMP/assessment-native"
           mkdir -p "$root"
-          wp core download --path="$root"
+          # GNU tar preserves long pathnames in modern WordPress releases.
+          curl --fail --silent --show-error --location --proto "=https" --proto-redir "=https" https://wordpress.org/latest.tar.gz -o "$RUNNER_TEMP/wordpress.tar.gz"
+          tar -xzf "$RUNNER_TEMP/wordpress.tar.gz" --strip-components=1 -C "$root"
           wp core verify-checksums --path="$root"
           wp config create --path="$root" --dbname=assessment --dbuser=assessment --dbpass="$dbpass" --dbhost=localhost
           wp core install --path="$root" --url=http://127.0.0.1:8080 --title=Native --admin_user=assessment-admin --admin_password="$adminpass" --admin_email=admin@example.test --skip-email
@@ -121,4 +123,4 @@ jobs:
           node tests/e2e/live.cjs
       - name: Native server log
         if: failure()
-        run: tail -n 100 "$RUNNER_TEMP/native-server.log"
+        run: if test -f "$RUNNER_TEMP/native-server.log"; then tail -n 100 "$RUNNER_TEMP/native-server.log"; fi

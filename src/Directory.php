@@ -17,7 +17,14 @@ final class Directory
     /** @return list<array{id:int,name:string,username:string,email:string,phone:string,website:string}> */
     public function users(): array
     {
-        $raw = $this->load('list', '/users');
+        return $this->load('list', '/users', $this->normalizeList(...));
+    }
+
+    /** @param array<mixed> $raw
+     * @return list<array{id:int,name:string,username:string,email:string,phone:string,website:string}>
+     */
+    private function normalizeList(array $raw): array
+    {
         if (!array_is_list($raw) || count($raw) > self::MAX_ID) {
             throw new DirectoryException('Invalid upstream list');
         }
@@ -41,27 +48,34 @@ final class Directory
             throw new DirectoryException('Invalid identifier');
         }
 
-        $user = $this->normalize($this->load('user_' . $id, '/users/' . $id));
-        if ($user['id'] !== $id) {
-            throw new DirectoryException('Mismatched upstream identifier');
-        }
+        return $this->load('user_' . $id, '/users/' . $id, function (array $raw) use ($id): array {
+            $user = $this->normalize($raw);
+            if ($user['id'] !== $id) {
+                throw new DirectoryException('Mismatched upstream identifier');
+            }
 
-        return $user;
+            return $user;
+        });
     }
 
-    /** @return array<mixed> */
-    private function load(string $key, string $path): array
+    /**
+     * @template T of array
+     * @param callable(array<mixed>):T $validate
+     * @return T
+     */
+    private function load(string $key, string $path, callable $validate): array
     {
         $cached = $this->gateway->read($key);
-        if (is_array($cached)) {
-            return $cached;
-        }
         if ($cached === 'unavailable') {
             throw new DirectoryException('Upstream temporarily unavailable');
         }
 
         try {
-            $data = $this->gateway->request($path);
+            if (is_array($cached)) {
+                return $validate($cached);
+            }
+
+            $data = $validate($this->gateway->request($path));
             $this->gateway->write($key, $data, 300);
 
             return $data;

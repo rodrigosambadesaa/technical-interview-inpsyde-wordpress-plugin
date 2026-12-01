@@ -13,7 +13,7 @@ The plugin exposes public synthetic data, not accounts or private information. I
 | A05 Injection | HTML/attribute/URL context escaping, DOM textContent, strict bounded ID, fixed path and host; no shell, SQL, eval, deserialization or file path derived from input. |
 | A06 Insecure design | Minimal public data, bounded cache key space, timeouts, response size cap, negative cache, stale browser response cancellation. Edge rate limiting is still needed for public deployment. |
 | A07 Authentication failures | No new authentication surface; WordPress admin authentication and MFA must be configured by the operator. |
-| A08 Software/data integrity failures | Strict schema and response-ID validation, JSON depth cap, fixed dependency sources; CI tests. No remote executable code. |
+| A08 Software/data integrity failures | Strict schema and response-ID validation before caching, JSON depth/size cap, rejection of malformed and mismatched responses, fixed dependency sources; CI tests. No remote executable code. |
 | A09 Security logging and alerting failures | Generic upstream failure log without request or personal data; configure central log aggregation, sampling/rate limits and alerting at deployment. |
 | A10 Mishandling exceptional conditions | Controlled 400/405/503 responses, bounded timeout, generic failure UI, negative caching, no debug output in demo. |
 

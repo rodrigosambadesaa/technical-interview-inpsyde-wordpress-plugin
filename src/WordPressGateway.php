@@ -41,7 +41,7 @@ final class WordPressGateway implements Gateway
             throw new DirectoryException('Invalid upstream JSON');
         }
 
-        if (!is_array($data)) {
+        if (!is_array($data) || ($path === '/users' && !str_starts_with(ltrim($body), '[')) || ($path !== '/users' && !str_starts_with(ltrim($body), '{'))) {
             throw new DirectoryException('Invalid upstream response');
         }
 

@@ -66,3 +66,59 @@ jobs:
       - name: Cleanup
         if: always()
         run: docker compose down -v
+  native-wordpress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: mysqli, curl, mbstring
+          tools: composer:v2, wp-cli
+          coverage: none
+      - name: Native WordPress, MySQL and Composer installation
+        run: |
+          set -euo pipefail
+          sudo systemctl start mysql
+          dbpass="$(openssl rand -hex 24)"
+          adminpass="$(openssl rand -hex 24)"
+          echo "::add-mask::$dbpass"
+          echo "::add-mask::$adminpass"
+          mysql -uroot -proot -e "CREATE DATABASE assessment; CREATE USER 'assessment'@'localhost' IDENTIFIED BY '$dbpass'; GRANT ALL PRIVILEGES ON assessment.* TO 'assessment'@'localhost';"
+          root="$RUNNER_TEMP/assessment-native"
+          mkdir -p "$root"
+          wp core download --path="$root"
+          wp core verify-checksums --path="$root"
+          wp config create --path="$root" --dbname=assessment --dbuser=assessment --dbpass="$dbpass" --dbhost=localhost
+          wp core install --path="$root" --url=http://127.0.0.1:8080 --title=Native --admin_user=assessment-admin --admin_password="$adminpass" --admin_email=admin@example.test --skip-email
+          composer install --no-dev --no-interaction --optimize-autoloader
+          plugin="$root/wp-content/plugins/assessment-directory"
+          mkdir -p "$plugin" "$root/wp-content/mu-plugins"
+          cp -r src templates assets vendor user-directory.php LICENSE "$plugin/"
+          cp tests/fixtures/mock-upstream.php "$root/wp-content/mu-plugins/"
+          wp plugin activate assessment-directory --path="$root"
+          php -S 127.0.0.1:8080 -t "$root" "$GITHUB_WORKSPACE/tests/fixtures/native-router.php" > "$RUNNER_TEMP/native-server.log" 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8080/assessment-users/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Native browser and HTTP regressions
+        env:
+          ASSESSMENT_TEST_HARDENING: '0'
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install --with-deps chromium
+          node tests/e2e/browser.cjs
+      - name: Native live API smoke test
+        run: |
+          root="$RUNNER_TEMP/assessment-native"
+          rm "$root/wp-content/mu-plugins/mock-upstream.php"
+          wp transient delete --all --path="$root"
+          node tests/e2e/live.cjs
+      - name: Native server log
+        if: failure()
+        run: tail -n 100 "$RUNNER_TEMP/native-server.log"

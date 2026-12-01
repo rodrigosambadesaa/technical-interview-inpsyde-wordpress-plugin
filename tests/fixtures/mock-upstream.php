@@ -14,6 +14,24 @@ add_filter('pre_http_request', static function ($pre, $args, $url) {
     if ($url === $base . '/3') {
         return new WP_Error('fixture_unavailable', 'Test upstream outage');
     }
+    if ($url === $base . '/4') {
+        return ['headers' => [], 'body' => '{"id":4,"name":', 'response' => ['code' => 200, 'message' => 'OK']];
+    }
+    if ($url === $base . '/5') {
+        return ['headers' => [], 'body' => str_repeat('x', 65537), 'response' => ['code' => 200, 'message' => 'OK']];
+    }
+    if ($url === $base . '/6') {
+        return ['headers' => [], 'body' => wp_json_encode($alice), 'response' => ['code' => 200, 'message' => 'OK']];
+    }
+    if ($url === $base . '/7') {
+        return ['headers' => ['location' => 'https://example.test/'], 'body' => '', 'response' => ['code' => 302, 'message' => 'Found']];
+    }
+    if ($url === $base . '/8') {
+        return ['headers' => [], 'body' => '{}', 'response' => ['code' => 503, 'message' => 'Unavailable']];
+    }
+    if ($url === $base . '/9') {
+        return ['headers' => [], 'body' => '[]', 'response' => ['code' => 200, 'message' => 'OK']];
+    }
     if (!isset($fixtures[$url])) {
         return $pre;
     }

@@ -22,7 +22,7 @@ final class DirectoryTest extends TestCase
         $gateway = $this->createMock(Gateway::class);
         $gateway->method('read')->willReturnOnConsecutiveCalls(false, $fixture);
         $gateway->expects(self::once())->method('request')->with('/users')->willReturn($fixture);
-        $gateway->expects(self::once())->method('write')->with('list', $fixture, 300);
+        $gateway->expects(self::once())->method('write')->with('list', array_map(static fn (array $user): array => $user + ['phone' => '', 'website' => ''], $fixture), 300);
         $directory = new Directory($gateway);
         self::assertSame([1, 2], array_column($directory->users(), 'id'));
         self::assertSame('Alice', $directory->users()[0]['name']);
@@ -86,5 +86,58 @@ final class DirectoryTest extends TestCase
         $gateway->expects(self::never())->method('request');
         $this->expectException(DirectoryException::class);
         (new Directory($gateway))->user(1);
+    }
+    public function testMalformedFreshDataIsOnlyNegativelyCached(): void
+    {
+        $gateway = $this->createMock(Gateway::class);
+        $gateway->method('read')->willReturn(false);
+        $gateway->method('request')->willReturn([['id' => 1, 'name' => ['bad']]]);
+        $gateway->expects(self::once())->method('write')->with('list', 'unavailable', 30);
+        $this->expectException(DirectoryException::class);
+        (new Directory($gateway))->users();
+    }
+
+    public function testUnexpectedFieldsAreNotPersisted(): void
+    {
+        $raw = $this->fixture() + ['private' => 'discard', 'address' => ['city' => 'test']];
+        $expected = $this->fixture() + ['phone' => '', 'website' => ''];
+        $gateway = $this->createMock(Gateway::class);
+        $gateway->method('read')->willReturn(false);
+        $gateway->method('request')->willReturn($raw);
+        $gateway->expects(self::once())->method('write')->with('user_1', $expected, 300);
+        self::assertSame($expected, (new Directory($gateway))->user(1));
+    }
+
+    public function testMalformedCachedDataIsNotRetained(): void
+    {
+        $gateway = $this->createMock(Gateway::class);
+        $gateway->method('read')->willReturn(['id' => 1, 'name' => str_repeat('x', 513), 'username' => 'alice']);
+        $gateway->expects(self::never())->method('request');
+        $gateway->expects(self::once())->method('write')->with('user_1', 'unavailable', 30);
+        $this->expectException(DirectoryException::class);
+        (new Directory($gateway))->user(1);
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidRecords')]
+    public function testInvalidRecordsAreRejected(array $raw): void
+    {
+        $gateway = $this->createMock(Gateway::class);
+        $gateway->method('read')->willReturn(false);
+        $gateway->method('request')->willReturn($raw);
+        $gateway->expects(self::once())->method('write')->with('user_1', 'unavailable', 30);
+        $this->expectException(DirectoryException::class);
+        (new Directory($gateway))->user(1);
+    }
+
+    public static function invalidRecords(): iterable
+    {
+        yield 'missing id' => [['name' => 'A', 'username' => 'a']];
+        yield 'string id' => [['id' => '1', 'name' => 'A', 'username' => 'a']];
+        yield 'wrong id' => [['id' => 2, 'name' => 'A', 'username' => 'a']];
+        yield 'missing name' => [['id' => 1, 'username' => 'a']];
+        yield 'blank username' => [['id' => 1, 'name' => 'A', 'username' => ' ']];
+        yield 'oversized email' => [['id' => 1, 'name' => 'A', 'username' => 'a', 'email' => str_repeat('a', 513)]];
+        yield 'non-string phone' => [['id' => 1, 'name' => 'A', 'username' => 'a', 'phone' => 1]];
+        yield 'non-string website' => [['id' => 1, 'name' => 'A', 'username' => 'a', 'website' => ['bad']]];
     }
 }

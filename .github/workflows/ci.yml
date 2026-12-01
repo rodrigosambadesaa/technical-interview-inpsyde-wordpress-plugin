@@ -14,16 +14,22 @@ jobs:
       matrix:
         php: ['8.3', '8.4', '8.5']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: ${{ matrix.php }}
           tools: composer:v2
           coverage: none
       - run: composer validate --strict
       - run: composer install --no-interaction --prefer-dist
+      - name: Export initial dependency lock
+        if: matrix.php == '8.3'
+        run: |
+          echo 'ASSESSMENT_LOCK_BEGIN'
+          cat composer.lock
+          echo 'ASSESSMENT_LOCK_END'
       - run: composer audit --abandoned=fail
       - run: find src templates tests/Unit -name '*.php' -print0 | xargs -0 -n1 php -l && php -l user-directory.php
       - run: composer test
@@ -34,7 +40,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - name: Build and start WordPress
@@ -52,6 +58,11 @@ jobs:
           npm install --no-save --ignore-scripts playwright@1.56.1
           npx playwright install --with-deps chromium
           node tests/e2e/browser.cjs
+      - name: Live API smoke test (external dependency)
+        run: |
+          docker compose exec -T wordpress rm /var/www/html/wp-content/mu-plugins/mock-upstream.php
+          docker compose run --rm cli transient delete --all
+          node tests/e2e/live.cjs
       - name: Container logs on failure
         if: failure()
         run: docker compose logs --tail=80 wordpress

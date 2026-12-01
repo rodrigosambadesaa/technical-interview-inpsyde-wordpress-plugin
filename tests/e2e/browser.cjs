@@ -14,6 +14,11 @@ const { chromium } = require('playwright');
         assert.equal(await page.locator('tbody tr').count(), 3);
         assert.equal(await page.locator('tbody a').count(), 9);
         assert.equal(await page.locator('tbody img').count(), 0);
+        for (const path of ['src/Directory.php', 'vendor/autoload.php', 'templates/directory.php', 'user-directory.php']) {
+            const direct = await page.request.get(base + '/wp-content/plugins/assessment-directory/' + path);
+            assert.ok([403, 404].includes(direct.status()), 'Private plugin path: ' + path);
+        }
+        assert.equal(response.headers()['x-powered-by'], undefined);
         const initialUrl = page.url();
         await page.locator('a[data-user-id="1"]').first().click();
         await page.getByText('User details loaded.').waitFor();

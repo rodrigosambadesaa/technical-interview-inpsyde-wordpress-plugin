@@ -24,12 +24,6 @@ jobs:
           coverage: none
       - run: composer validate --strict
       - run: composer install --no-interaction --prefer-dist
-      - name: Export initial dependency lock
-        if: matrix.php == '8.3'
-        run: |
-          echo 'ASSESSMENT_LOCK_BEGIN'
-          cat composer.lock
-          echo 'ASSESSMENT_LOCK_END'
       - run: composer audit --abandoned=fail
       - run: find src templates tests/Unit -name '*.php' -print0 | xargs -0 -n1 php -l && php -l user-directory.php
       - run: composer test
@@ -45,6 +39,9 @@ jobs:
           persist-credentials: false
       - name: Build and start WordPress
         run: bash scripts/init-local.sh
+      - name: Check PHP execution hardening
+        run: |
+          docker compose exec -T wordpress php -r 'foreach (["exec", "system", "shell_exec", "passthru", "popen", "proc_open"] as $function) { if (function_exists($function)) { exit(1); } }'
       - name: Install WordPress and activate plugin
         run: |
           password="$(openssl rand -hex 32)"

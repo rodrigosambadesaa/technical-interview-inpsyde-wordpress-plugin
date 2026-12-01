@@ -8,7 +8,7 @@ The plugin exposes public synthetic data, not accounts or private information. I
 | --- | --- |
 | A01 Broken access control | Read-only public endpoint; strict GET and ID validation; no privileged data; WordPress handles admin permissions. Nonces are not authentication and are unnecessary for this read-only route. |
 | A02 Security misconfiguration | Route-scoped CSP, anti-framing, nosniff, no-referrer, no-cache; local-only Docker port; disable dashboard editing and modifications in the demo; use HTTPS in production. |
-| A03 Software supply chain failures | No third-party runtime Composer dependency; Composer audit, Dependabot, CI with read-only token. Commit a reviewed Composer lock and pin actions/images by digest before production. |
+| A03 Software supply chain failures | No third-party runtime Composer dependency; Composer audit, Dependabot, CI with read-only token. A reviewed Composer lock fixes development dependencies and CI actions are pinned to full commit SHAs; pin container images by digest before production. |
 | A04 Cryptographic failures | HTTPS-only outbound URL, TLS verification, no redirects; production HTTPS and secure cookies remain host responsibilities. |
 | A05 Injection | HTML/attribute/URL context escaping, DOM textContent, strict bounded ID, fixed path and host; no shell, SQL, eval, deserialization or file path derived from input. |
 | A06 Insecure design | Minimal public data, bounded cache key space, timeouts, response size cap, negative cache, stale browser response cancellation. Edge rate limiting is still needed for public deployment. |
@@ -17,7 +17,7 @@ The plugin exposes public synthetic data, not accounts or private information. I
 | A09 Security logging and alerting failures | Generic upstream failure log without request or personal data; configure central log aggregation, sampling/rate limits and alerting at deployment. |
 | A10 Mishandling exceptional conditions | Controlled 400/405/503 responses, bounded timeout, generic failure UI, negative caching, no debug output in demo. |
 
-SSRF is additionally addressed through a fixed allowlisted HTTPS origin and path, WordPress safe HTTP transport, no redirects and no user-controlled host. DNS/network egress policies provide further defence in depth. CSRF is not applicable to the public GET operations because they do not change user state. No shell is called by plugin code; this does not protect against a vulnerable PHP interpreter or another plugin.
+SSRF is additionally addressed through a fixed allowlisted HTTPS origin and path, WordPress safe HTTP transport, no redirects and no user-controlled host. DNS/network egress policies provide further defence in depth. CSRF is not applicable to the public GET operations because they do not change user state. No shell is called by plugin code. The Docker web runtime additionally disables common PHP process execution functions, hides PHP version headers, disables directory listings in the plugin, denies direct HTTP access to PHP internals and blocks PHP-like executable files in uploads. These are defence-in-depth controls, not a sandbox, and do not protect against every vulnerable PHP interpreter or other plugin.
 
 ## Production checklist
 

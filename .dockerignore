@@ -8,3 +8,6 @@
 !assets/**
 !user-directory.php
 !LICENSE
+!composer.lock
+!docker/
+!docker/**

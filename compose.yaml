@@ -38,6 +38,7 @@ services:
     restart: unless-stopped
   cli:
     image: wordpress:cli
+    entrypoint: ["wp"]
     profiles: ["tools"]
     user: "33:33"
     depends_on:

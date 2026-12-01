@@ -21,12 +21,15 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           tools: composer:v2
-          coverage: none
+          coverage: ${{ matrix.php == '8.3' && 'xdebug' || 'none' }}
       - run: composer validate --strict
       - run: composer install --no-interaction --prefer-dist
       - run: composer audit --abandoned=fail
       - run: find src templates tests/Unit -name '*.php' -print0 | xargs -0 -n1 php -l && php -l user-directory.php
       - run: composer test
+      - name: Unit coverage report
+        if: matrix.php == '8.3'
+        run: XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-text
       - run: composer lint
       - run: composer analyse
       - run: node --check assets/directory.js

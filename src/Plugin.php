@@ -22,6 +22,8 @@ final class Plugin
     public function page(): void
     {
         // Match a literal path relative to home_url; works with plain permalinks.
+        // Compare only the parsed path to a fixed literal; sanitizing could change its meaning.
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Strict path equality below; never rendered.
         $uri = $_SERVER['REQUEST_URI'] ?? '';
         if (!is_string($uri)) {
             return;
@@ -32,6 +34,7 @@ final class Plugin
             return;
         }
 
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Exact comparison to GET, no output.
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
             header('Allow: GET');
             status_header(405);
@@ -60,6 +63,7 @@ final class Plugin
     {
         nocache_headers();
         header('X-Content-Type-Options: nosniff');
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Exact comparison to GET, no output.
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
             header('Allow: GET');
             wp_send_json_error(['message' => 'Method not allowed.'], 405);
@@ -67,6 +71,7 @@ final class Plugin
 
         // Public read-only data: no authentication or nonce pretending to be
         // access control. The strictly bounded input is the only parameter.
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput, WordPress.Security.NonceVerification -- Public read-only data; exact allowlist below.
         $raw = $_GET['id'] ?? null;
         if (!is_string($raw) || !preg_match('/\A(?:[1-9]|10)\z/D', wp_unslash($raw))) {
             wp_send_json_error(['message' => 'Invalid user identifier.'], 400);

@@ -37,8 +37,8 @@ final class WordPressGateway implements Gateway
 
         try {
             $data = json_decode($body, true, 16, JSON_THROW_ON_ERROR);
-        } catch (JsonException $error) {
-            throw new DirectoryException('Invalid upstream JSON', 0, $error);
+        } catch (JsonException) {
+            throw new DirectoryException('Invalid upstream JSON');
         }
 
         if (!is_array($data)) {

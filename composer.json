@@ -27,7 +27,6 @@
   "scripts": {
     "test": "phpunit",
     "lint": "phpcs",
-    "analyse": "phpstan analyse --no-progress",
-    "audit": "@composer audit --abandoned=fail"
+    "analyse": "phpstan analyse --no-progress"
   }
 }

@@ -14,7 +14,7 @@ final class Plugin
 
     public function register(): void
     {
-        add_action('template_redirect', [$this, 'page']);
+        add_action('template_redirect', [$this, 'page'], 0);
         add_action('wp_ajax_assessment_directory_user', [$this, 'details']);
         add_action('wp_ajax_nopriv_assessment_directory_user', [$this, 'details']);
     }

@@ -1,0 +1,60 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  php:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer:v2
+          coverage: none
+      - run: composer validate --strict
+      - run: composer install --no-interaction --prefer-dist
+      - run: composer audit --abandoned=fail
+      - run: find src templates tests/Unit -name '*.php' -print0 | xargs -0 -n1 php -l && php -l user-directory.php
+      - run: composer test
+      - run: composer lint
+      - run: composer analyse
+      - run: node --check assets/directory.js
+  wordpress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and start WordPress
+        run: bash scripts/init-local.sh
+      - name: Install WordPress and activate plugin
+        run: |
+          password="$(openssl rand -hex 32)"
+          echo "::add-mask::$password"
+          docker compose run --rm cli core install --url=http://127.0.0.1:8080 --title=Assessment --admin_user=assessment-admin --admin_password="$password" --admin_email=admin@example.test --skip-email
+          docker compose run --rm cli plugin activate assessment-directory
+          docker compose exec -T wordpress mkdir -p /var/www/html/wp-content/mu-plugins
+          docker compose cp tests/fixtures/mock-upstream.php wordpress:/var/www/html/wp-content/mu-plugins/mock-upstream.php
+      - name: Browser regressions
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install --with-deps chromium
+          node tests/e2e/browser.cjs
+      - name: Container logs on failure
+        if: failure()
+        run: docker compose logs --tail=80 wordpress
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v

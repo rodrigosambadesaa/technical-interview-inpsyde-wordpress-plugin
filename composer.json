@@ -1,0 +1,32 @@
+{
+  "name": "rodrigosambadesaa/technical-interview-inpsyde-wordpress-plugin",
+  "description": "Secure WordPress user directory technical assessment",
+  "type": "wordpress-plugin",
+  "license": "MIT",
+  "require": {
+    "php": ">=8.3"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^11.5",
+    "syde/phpcs": "^1.0",
+    "phpstan/phpstan": "^2.1",
+    "php-stubs/wordpress-stubs": "^6.8 || ^6.9 || ^7.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Rodrigo\\UserDirectory\\": "src/"
+    }
+  },
+  "config": {
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true
+    },
+    "sort-packages": true
+  },
+  "scripts": {
+    "test": "phpunit",
+    "lint": "phpcs",
+    "analyse": "phpstan analyse --no-progress",
+    "audit": "@composer audit --abandoned=fail"
+  }
+}

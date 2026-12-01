@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Rodrigo\UserDirectory\Tests;
+
+use PHPUnit\Framework\TestCase;
+use Rodrigo\UserDirectory\Directory;
+use Rodrigo\UserDirectory\DirectoryException;
+use Rodrigo\UserDirectory\Gateway;
+
+final class DirectoryTest extends TestCase
+{
+    private function fixture(int $id = 1): array
+    {
+        return ['id' => $id, 'name' => 'Alice', 'username' => 'alice', 'email' => 'alice@example.test'];
+    }
+
+    public function testListAndCache(): void
+    {
+        $fixture = [$this->fixture(), $this->fixture(2)];
+        $gateway = $this->createMock(Gateway::class);
+        $gateway->method('read')->willReturnOnConsecutiveCalls(false, $fixture);
+        $gateway->expects(self::once())->method('request')->with('/users')->willReturn($fixture);
+        $gateway->expects(self::once())->method('write')->with('list', $fixture, 300);
+        $directory = new Directory($gateway);
+        self::assertSame([1, 2], array_column($directory->users(), 'id'));
+        self::assertSame('Alice', $directory->users()[0]['name']);
+    }
+
+    public function testDetailUsesExactPath(): void
+    {
+        $gateway = $this->createMock(Gateway::class);
+        $gateway->method('read')->willReturn(false);
+        $gateway->expects(self::once())->method('request')->with('/users/2')->willReturn($this->fixture(2));
+        self::assertSame(2, (new Directory($gateway))->user(2)['id']);
+    }
+
+    public function testInvalidIdNeverTouchesGateway(): void
+    {
+        $gateway = $this->createMock(Gateway::class);
+        $gateway->expects(self::never())->method('read');
+        $gateway->expects(self::never())->method('request');
+        $this->expectException(DirectoryException::class);
+        (new Directory($gateway))->user(11);
+    }
+
+    public function testWrongUpstreamIdRejected(): void
+    {
+        $gateway = $this->createMock(Gateway::class);
+        $gateway->method('read')->willReturn($this->fixture(3));
+        $this->expectException(DirectoryException::class);
+        (new Directory($gateway))->user(2);
+    }
+
+    public function testDuplicateUsersRejected(): void
+    {
+        $gateway = $this->createMock(Gateway::class);
+        $gateway->method('read')->willReturn([$this->fixture(), $this->fixture()]);
+        $this->expectException(DirectoryException::class);
+        (new Directory($gateway))->users();
+    }
+
+    public function testMalformedUserRejected(): void
+    {
+        $gateway = $this->createMock(Gateway::class);
+        $gateway->method('read')->willReturn(['id' => 1, 'name' => ['bad'], 'username' => 'alice']);
+        $this->expectException(DirectoryException::class);
+        (new Directory($gateway))->user(1);
+    }
+
+    public function testUpstreamFailureNegativelyCached(): void
+    {
+        $gateway = $this->createMock(Gateway::class);
+        $gateway->method('read')->willReturn(false);
+        $gateway->method('request')->willThrowException(new DirectoryException('failure'));
+        $gateway->expects(self::once())->method('write')->with('list', 'unavailable', 30);
+        $this->expectException(DirectoryException::class);
+        (new Directory($gateway))->users();
+    }
+
+    public function testNegativeCacheAvoidsNetwork(): void
+    {
+        $gateway = $this->createMock(Gateway::class);
+        $gateway->method('read')->willReturn('unavailable');
+        $gateway->expects(self::never())->method('request');
+        $this->expectException(DirectoryException::class);
+        (new Directory($gateway))->user(1);
+    }
+}

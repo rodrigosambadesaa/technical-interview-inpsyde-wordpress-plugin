@@ -1,0 +1,10 @@
+**
+!composer.json
+!src/
+!src/**
+!templates/
+!templates/**
+!assets/
+!assets/**
+!user-directory.php
+!LICENSE

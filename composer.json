@@ -10,7 +10,7 @@
     "php-stubs/wordpress-stubs": "^6.8 || ^6.9 || ^7.0",
     "phpcompatibility/php-compatibility": "10.0.0-alpha2",
     "phpstan/phpstan": "^2.1",
-    "phpunit/phpunit": "^11.5",
+    "phpunit/phpunit": "^13.5",
     "syde/phpcs": "1.0.1"
   },
   "autoload": {

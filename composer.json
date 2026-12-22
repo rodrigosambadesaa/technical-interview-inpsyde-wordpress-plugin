@@ -11,7 +11,7 @@
     "phpcompatibility/php-compatibility": "10.0.0-alpha2",
     "phpstan/phpstan": "^2.1",
     "phpunit/phpunit": "^11.5",
-    "syde/phpcs": "1.0.1"
+    "syde/phpcs": "1.0.2"
   },
   "autoload": {
     "psr-4": {
